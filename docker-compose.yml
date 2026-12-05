@@ -1,0 +1,57 @@
+# Ambiente de desenvolvimento do KHAZ DRIVE.
+#   cp .env.example .env
+#   docker compose up --build
+# Web: http://localhost:3000 · API: http://localhost:8000/api/docs
+
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-khaz}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-khaz}
+      POSTGRES_DB: ${POSTGRES_DB:-khaz_drive}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1: check over TCP; during first init the image runs a temporary
+      # socket-only server, so a socket check would report "ready" too early.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-khaz} -d ${POSTGRES_DB:-khaz_drive}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-khaz}:${POSTGRES_PASSWORD:-khaz}@db:5432/${POSTGRES_DB:-khaz_drive}
+      JWT_SECRET: ${JWT_SECRET:?defina JWT_SECRET no arquivo .env}
+      CORS_ORIGINS: '["http://localhost:3000"]'
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./apps/web
+      target: dev
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

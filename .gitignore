@@ -1,0 +1,21 @@
+# Ambiente
+.env
+*.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Sistema / editores
+.DS_Store
+.idea/
+.vscode/
